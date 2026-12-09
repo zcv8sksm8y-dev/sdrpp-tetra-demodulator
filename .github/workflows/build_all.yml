@@ -67,7 +67,23 @@ jobs:
           run: C:/msys64/msys2_shell.cmd -defterm -here -no-start -ucrt64 -c "pacman --noconfirm -Sy --needed base-devel mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-tools"
         - name: Generate .def file
           working-directory: sdrpp_lib/sdrpp_windows_x64
-          run: C:/msys64/msys2_shell.cmd -defterm -here -no-start -ucrt64 -c "gendef sdrpp_core.dll"
+          run: |
+            python -m pip install pefile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            @'
+            import pefile
+            from pathlib import Path
+            pe = pefile.PE("sdrpp_core.dll")
+            lines = ["LIBRARY sdrpp_core.dll", "EXPORTS"]
+            for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
+                if not sym.name: continue
+                section = pe.get_section_by_rva(sym.address)
+                is_data = not sym.forwarder and section is not None and not (section.Characteristics & 0x20000000)
+                lines.append("    " + sym.name.decode("ascii") + (" DATA" if is_data else ""))
+            assert len(lines) > 2, "No exports found"
+            Path("sdrpp_core.def").write_text("\n".join(lines) + "\n", encoding="ascii")
+            '@ | python -
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         - name: Generate .lib file
           working-directory: sdrpp_lib/sdrpp_windows_x64
           # run: |
