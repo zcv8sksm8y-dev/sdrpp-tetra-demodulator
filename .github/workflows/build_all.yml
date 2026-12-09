@@ -73,14 +73,14 @@ jobs:
             @'
             import pefile
             from pathlib import Path
-            pe = pefile.PE("sdrpp_core.dll")
+            pe = pefile.PE("sdrpp_core.dll", max_symbol_exports=100000)
             lines = ["LIBRARY sdrpp_core.dll", "EXPORTS"]
             for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
                 if not sym.name: continue
                 section = pe.get_section_by_rva(sym.address)
                 is_data = not sym.forwarder and section is not None and not (section.Characteristics & 0x20000000)
                 lines.append("    " + sym.name.decode("ascii") + (" DATA" if is_data else ""))
-            assert len(lines) > 2, "No exports found"
+            assert len(lines)-2 == pe.DIRECTORY_ENTRY_EXPORT.struct.NumberOfNames, "Incomplete export table"
             Path("sdrpp_core.def").write_text("\n".join(lines) + "\n", encoding="ascii")
             '@ | python -
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
